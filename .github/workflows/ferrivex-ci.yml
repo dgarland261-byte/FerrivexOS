@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           while IFS= read -r -d '' file; do
             bash -n "$file"
-            shellcheck --external-sources "$file"
+            shellcheck --external-sources --source-path=SCRIPTDIR "$file"
           done < <(git ls-files -z -- 'scripts/*.sh')
           python3 -m unittest discover -s tests -p 'test_*.py'
 

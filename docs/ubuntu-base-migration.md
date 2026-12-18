@@ -29,3 +29,7 @@ The pinned archive is a small root filesystem, not a bootable Ferrivex image. No
 On 18 December 2026, an isolated Ubuntu 26.10 AMD64 container running uutils coreutils `0.12.0` reproduced the old option error. The updated step installed the expected Ferrivex file on both the first run and a retry. The Ubuntu target's contents and metadata matched the original, and a missing input preserved the symlink and cleaned up the temporary file. This tested the identity step only. Full assembly under fakeroot and booting the resulting Ubuntu image still require validation.
 
 The Ubuntu 26.10 release, updates and security `InRelease` signatures verified against Ubuntu's archive signing key (`F6ECB3762474EDA9D21B7022871920D1991BC93C`). The Cloud environment blocked a fresh HTTPS fetch from `cdimage.ubuntu.com` and disallowed the user/network namespace operation required by the assembler. On the next approved runner, recheck free space and rootless isolation, authenticate the pinned Base tarball, rerun assembly, and retain the build logs, checksums and ordinary UEFI guest evidence.
+
+### Static checks
+
+After the assembly fix reached draft PR #3, the static-check job failed. A local run reproduced ShellCheck `SC1091` for three scripts whose configuration paths are relative to the scripts. CI now searches each script's directory as well as the working directory. Bash syntax checks, ShellCheck and the Python tests passed locally with the updated command. The build and boot probe require a separate approved run.
