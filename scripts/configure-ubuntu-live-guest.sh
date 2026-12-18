@@ -8,25 +8,8 @@ printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
 chmod 0755 /usr/sbin/policy-rc.d
 printf 'ferrivex\n' > /etc/hostname
 printf '127.0.0.1 localhost\n127.0.1.1 ferrivex\n' > /etc/hosts
-cat >/tmp/fx-sources.list <<'APT'
-deb [arch=amd64 signed-by=/mnt/fx/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu stonking main restricted universe
-deb [arch=amd64 signed-by=/mnt/fx/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu stonking-updates main restricted universe
-deb [arch=amd64 signed-by=/mnt/fx/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu stonking-security main restricted universe
-APT
-cat >/tmp/fx-apt.conf <<'APT'
-#clear APT::Update::Post-Invoke;
-#clear APT::Update::Post-Invoke-Success;
-#clear DPkg::Post-Invoke;
-#clear DPkg::Pre-Install-Pkgs;
-Debug::NoLocking "true";
-APT::Sandbox::User "root";
-APT
+bash /mnt/fx/guest-apt.sh install
 mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' /mnt/fx/packages.txt)
-export DEBIAN_FRONTEND=noninteractive SYSTEMD_OFFLINE=1
-apt-get -c /tmp/fx-apt.conf -o Dir::Etc::sourcelist=/tmp/fx-sources.list \
-  -o Dir::State::lists=/mnt/fx/lists -o Dir::Cache::archives=/mnt/fx/archives \
-  -o Dir::Etc::sourceparts=- -o Dpkg::Options::=--force-confold \
-  --no-download --no-install-recommends -y install "${packages[@]}"
 [[ -z "$(dpkg --audit)" ]]
 install -Dm0755 /mnt/fx/live-smoke.sh /usr/lib/ferrivex/live-smoke.sh
 install -Dm0644 /mnt/fx/ferrivex-smoke.service /usr/lib/systemd/system/ferrivex-smoke.service

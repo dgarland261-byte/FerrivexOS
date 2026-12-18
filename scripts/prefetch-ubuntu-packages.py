@@ -32,7 +32,7 @@ def valid(path, digest, size):
     with path.open("rb") as stream:
         return file_digest(stream, "sha512").hexdigest() == digest
 
-def get(line):
+def resolve(line):
     url, name, size, *_ = shlex.split(line)
     parts = urlsplit(url)
     assert parts.scheme == "https" and parts.netloc in ("archive.ubuntu.com", "security.ubuntu.com")
@@ -40,6 +40,10 @@ def get(line):
     assert PurePosixPath(name).name == name and name.endswith(".deb")
     digest, expected_size = catalog[(parts.netloc, unquote(parts.path.removeprefix("/ubuntu/")))]
     assert expected_size == int(size) and re.fullmatch("[a-f0-9]{128}", digest)
+    return url, name, digest, expected_size
+
+def get(record):
+    url, name, digest, expected_size = record
     out = cache / name
     if valid(out, digest, expected_size):
         return
@@ -59,7 +63,13 @@ def get(line):
 
 lines = [line for line in (root / "print-uris.txt").read_text().splitlines() if line.startswith("'")]
 assert len(lines) > 0
-with ThreadPoolExecutor(max_workers=12) as pool:
-    for completed, _ in enumerate(pool.map(get, lines), start=1):
-        if completed % 50 == 0 or completed == len(lines):
-            print(f"Verified {completed}/{len(lines)} package downloads", flush=True)
+records = [resolve(line) for line in lines]
+if sys.argv[2:] == ["--validate-plan-only"]:
+    print(f"All {len(records)} guest APT archives match authenticated index names, sizes and SHA-512 records.")
+elif len(sys.argv) == 2:
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        for completed, _ in enumerate(pool.map(get, records), start=1):
+            if completed % 50 == 0 or completed == len(records):
+                print(f"Verified {completed}/{len(records)} package downloads", flush=True)
+else:
+    raise SystemExit("Usage: prefetch-ubuntu-packages.py PLAN_DIRECTORY [--validate-plan-only]")

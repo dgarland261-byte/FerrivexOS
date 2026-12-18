@@ -48,13 +48,26 @@ mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' "$project/config/ubuntu-ba
 for name in "${packages[@]}"; do [[ "$name" =~ ^[a-z0-9][a-z0-9.+-]+$ ]]; done
 export APT_CONFIG="$dir/apt.conf"
 apt-get "${opts[@]}" update > "$dir/archive-update.log"
-apt-get "${opts[@]}" --simulate --no-install-recommends install "${packages[@]}" > "$dir/package-plan.txt"
+# Solve offline with the exact APT version and dpkg status from signed Ubuntu Base.
+# Nothing from the fresh guest root except these private output lists is retained.
+mkdir "$dir/guest-root" "$dir/guest-output"
+tar -xzf "$archive" --no-same-owner --same-permissions -C "$dir/guest-root"
+unshare -Ur -n -- bwrap --die-with-parent --unshare-pid --unshare-ipc --new-session \
+  --ro-bind "$dir/guest-root" / --tmpfs /mnt --proc /proc --dev /dev --tmpfs /tmp \
+  --ro-bind "$dir/lists" /mnt/fx/lists --tmpfs /mnt/fx/lists/auxfiles \
+  --tmpfs /mnt/fx/archives --dir /mnt/fx/archives/partial \
+  --ro-bind "$keyring" /mnt/fx/ubuntu-archive-keyring.gpg \
+  --ro-bind "$project/config/ubuntu-base-packages.txt" /mnt/fx/packages.txt \
+  --ro-bind "$project/scripts/ubuntu-guest-apt.sh" /mnt/fx/guest-apt.sh \
+  --bind "$dir/guest-output" /mnt/fx/out --chdir / --clearenv \
+  --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin --setenv HOME /root --setenv LC_ALL C \
+  /bin/bash /mnt/fx/guest-apt.sh plan
+cp "$dir/guest-output/"{guest-apt-version.txt,package-plan.txt,print-uris.txt} "$dir/"
 grep -q '^Inst ' "$dir/package-plan.txt"
 if grep -Eq '^(Inst|Conf) (kubuntu-[a-z0-9.+-]+|gnome-shell|ubuntu-desktop(-minimal)?|gdm3)([: ]|$)' "$dir/package-plan.txt"; then
   echo 'Unexpected desktop or flavour dependency in package plan.' >&2
   exit 1
 fi
-apt-get "${opts[@]}" --print-uris --download-only --yes --no-install-recommends install "${packages[@]}" > "$dir/print-uris.txt"
 grep -q "^'https://" "$dir/print-uris.txt"
 sha256sum -- "$dir/package-plan.txt" > "$dir/package-plan.sha256"
 printf 'Signed Ubuntu archive package resolution passed; no packages were installed.\n'

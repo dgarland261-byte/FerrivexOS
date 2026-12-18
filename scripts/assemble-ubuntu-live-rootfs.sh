@@ -29,6 +29,7 @@ unshare -Ur -n -- bwrap --die-with-parent --unshare-pid --unshare-ipc --new-sess
   --ro-bind "$plan/cache/archives" /mnt/fx/archives --tmpfs /mnt/fx/archives/partial \
   --ro-bind "$keyring" /mnt/fx/ubuntu-archive-keyring.gpg \
   --ro-bind "$repo/config/ubuntu-base-packages.txt" /mnt/fx/packages.txt \
+  --ro-bind "$repo/scripts/ubuntu-guest-apt.sh" /mnt/fx/guest-apt.sh \
   --ro-bind "$repo/scripts/configure-ubuntu-live-guest.sh" /mnt/fx/configure.sh \
   --ro-bind "$repo/scripts/ferrivex-smoke.service" /mnt/fx/ferrivex-smoke.service \
   --ro-bind "$repo/scripts/live-smoke.sh" /mnt/fx/live-smoke.sh \
