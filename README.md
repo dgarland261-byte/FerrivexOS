@@ -2,11 +2,13 @@
 
 **Built for performance. Designed for the future.**
 
-An independent, open-source Kubuntu-based Linux distribution targeting an efficient KDE Plasma desktop, gaming, and native Rust tools. This repository builds a disposable-VM preview for x86-64, not a daily driver or an installer for the owner's Windows computer.
+An independent, open-source Ubuntu-based Linux distribution targeting an efficient KDE Plasma desktop, gaming and native applications. Ferrivex has its own identity and uses Kubuntu as its initial build foundation. This repository builds a disposable-VM preview for x86-64, not a daily driver or an installer for the owner's Windows computer.
 
 ## 0.1.0-alpha
 
-The source is [Kubuntu 26.10](https://kubuntu.org/news/kubuntu-26-10-release-notes/) (Stonking Stingray). Ferrivex adds a small live-only layer, a GRUB entry for VM checks, and an About launcher. Ubuntu's APT sources, signed boot binaries, kernel, initrd and Calamares installation source are left untouched. No performance improvement or Secure Boot support is implied. See [package policy](config/package-policy.md) and [verification](docs/validation.md).
+The source is [Kubuntu 26.10](https://kubuntu.org/news/kubuntu-26-10-release-notes/) (Stonking Stingray). Ferrivex adds its own live presentation, a GRUB entry for VM checks and a staged installation profile, while retaining Ubuntu's APT sources, signed boot binaries, bundled kernel, initrd and compressed installation payload. The profile and installer changes need full installation testing. See [package policy](config/package-policy.md) and [verification](docs/validation.md) for the boundaries of the current checks.
+
+The [permanent design standard](docs/design-standard.md) governs the desktop and all custom apps. Graphical applications use native Qt/KDE interfaces, with accessibility and modest-hardware performance part of the review.
 
 ## Build in isolated Linux
 

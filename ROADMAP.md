@@ -9,4 +9,4 @@
 
 ## Later
 
-Rebase on Ubuntu's six-month cadence while the base is supported. Benchmark before tuning; avoid extra services and unsupported kernels. Build Ferrivex Update in Rust first, using existing update systems and scoped privilege mechanisms for APT, Flatpak, drivers and firmware. Add history, restarts, channels and snapshot rollback only with tested upgrade and recovery paths. Explore Monitor, Files, Settings, Store, Gaming, Drivers, Recovery and Installer separately; retain working upstream substitutes until ready.
+Rebase on Ubuntu's six-month cadence while the base is supported. Benchmark before tuning; avoid extra services and unsupported kernels. Build Ferrivex Update first, with a native Qt 6/KDE interface following the [permanent design standard](docs/design-standard.md). Rust can support system components; use existing update systems and scoped privilege mechanisms for APT, Flatpak, drivers and firmware. Add history, restarts, channels and snapshot rollback only with tested upgrade and recovery paths. Explore Monitor, Files, Settings, Store, Gaming, Drivers, Recovery and Installer separately; retain working upstream substitutes until ready.
