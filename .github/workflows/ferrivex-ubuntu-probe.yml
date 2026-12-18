@@ -9,7 +9,9 @@ permissions:
 
 jobs:
   build-and-boot:
-    if: github.event.head_commit.message == 'Run the approved Ubuntu 26.10 build and boot check'
+    if: >-
+      github.event.head_commit.message == 'Run the approved Ubuntu 26.10 build and boot check' ||
+      github.event.head_commit.message == 'Build and retain the approved Ubuntu 26.10 test ISO'
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
@@ -75,3 +77,12 @@ jobs:
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
+      - name: Retain the boot-tested development ISO
+        if: success() && github.event.head_commit.message == 'Build and retain the approved Ubuntu 26.10 test ISO'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          path: .build/uefi/FerrivexOS-Ubuntu-26.10-boot-probe-amd64.iso
+          archive: false
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3

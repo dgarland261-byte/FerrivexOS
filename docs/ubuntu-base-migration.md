@@ -33,3 +33,11 @@ The Ubuntu 26.10 release, updates and security `InRelease` signatures verified a
 ### Static checks
 
 After the assembly fix reached draft PR #3, the static-check job failed. A local run reproduced ShellCheck `SC1091` for three scripts whose configuration paths are relative to the scripts. CI now searches each script's directory as well as the working directory. Bash syntax checks, ShellCheck and the Python tests passed locally with the updated command. The build and boot probe require a separate approved run.
+
+### Downloadable VM test image
+
+[Actions run 50273605002](https://github.com/dgarland261-byte/FerrivexOS/actions/runs/50273605002) assembled the Ubuntu 26.10 live filesystem, checked the ISO SHA-256 and booted the unsigned image to the live guest marker under ordinary UEFI. That run retained the evidence only.
+
+For an approved run that retains the ISO, push to `ferrivex/ubuntu-base-probe` with the exact commit message `Build and retain the approved Ubuntu 26.10 test ISO`. After the UEFI test passes, the workflow saves `FerrivexOS-Ubuntu-26.10-boot-probe-amd64.iso` as a GitHub Actions artifact for three days. Download its `.iso.sha256` from the `ubuntu-base-boot-evidence` artifact and verify the image with `sha256sum --check --strict FerrivexOS-Ubuntu-26.10-boot-probe-amd64.iso.sha256` before testing in a disposable VM. The existing evidence-only trigger also remains available.
+
+This ISO is intended for UEFI live testing. The Ubuntu Calamares configuration, installed reboot and Secure Boot require separate validation before an installable alpha release.
