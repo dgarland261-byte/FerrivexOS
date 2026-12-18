@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Rootless, surgical Kubuntu live media remaster. Never mounts a host disk.
 set -euo pipefail
+if [[ ${FERRIVEX_LEGACY_KUBUNTU:-0} != 1 ]]; then
+  echo 'The Kubuntu remaster is archived. See docs/ubuntu-base-migration.md for the Ubuntu 26.10 build migration.' >&2
+  exit 2
+fi
 export LC_ALL=C
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo"

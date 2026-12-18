@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           while IFS= read -r -d '' file; do
             bash -n "$file"
-            shellcheck --external-sources "$file"
+            shellcheck --external-sources --source-path=SCRIPTDIR "$file"
           done < <(git ls-files -z -- 'scripts/*.sh')
           python3 -m unittest discover -s tests -p 'test_*.py'
 
@@ -93,7 +93,7 @@ jobs:
           set -euo pipefail
           mkdir -p build-evidence
           cp "$RUNNER_TEMP/ferrivex-toolchain/package-versions.txt" build-evidence/
-          FERRIVEX_IDENTITY_PROFILE="$RUNNER_TEMP/ferrivex-profile" bash scripts/build-iso.sh 2>&1 | tee build-evidence/build.log
+          FERRIVEX_LEGACY_KUBUNTU=1 FERRIVEX_IDENTITY_PROFILE="$RUNNER_TEMP/ferrivex-profile" bash scripts/build-iso.sh 2>&1 | tee build-evidence/build.log
           (cd dist && sha256sum --check --strict "$ISO_NAME.sha256")
           python3 scripts/verify-boot-payloads.py .build/kubuntu-26.10-desktop-amd64.iso "dist/$ISO_NAME" | tee build-evidence/preserved-payloads.txt
       - name: Boot under UEFI and verify live guest checks

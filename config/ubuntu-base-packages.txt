@@ -1,0 +1,29 @@
+# Bootable Ubuntu system and installer components
+linux-generic
+linux-firmware
+systemd-sysv
+systemd-resolved
+casper
+grub-pc-bin
+grub-efi-amd64-signed
+shim-signed
+calamares
+btrfs-progs
+# Native KDE desktop and apps (no Kubuntu desktop metapackage)
+plasma-desktop
+plasma-workspace
+kwin-wayland
+sddm
+dolphin
+konsole
+dbus-user-session
+network-manager
+plasma-nm
+plasma-pa
+# System applications and graphics/audio support
+pipewire-audio
+wireplumber
+libgl1-mesa-dri
+mesa-vulkan-drivers
+flatpak
+systemd-zram-generator
