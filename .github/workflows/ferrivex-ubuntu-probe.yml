@@ -1,0 +1,77 @@
+name: Ubuntu Base build and UEFI boot probe
+
+on:
+  push:
+    branches: [ferrivex/ubuntu-base-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-boot:
+    if: github.event.head_commit.message == 'Run the approved Ubuntu 26.10 build and boot check'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Check free space and rootless isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          df -hP "$GITHUB_WORKSPACE" "$RUNNER_TEMP" | tee evidence/free-space.txt
+          available=$(df -Pk "$GITHUB_WORKSPACE" | awk 'END { print $4 }')
+          (( available >= 12 * 1024 * 1024 ))
+          unshare -Ur -n true
+          python -m unittest discover -s tests
+      - name: Prepare authenticated host tools without installing them
+        run: bash scripts/ci-toolchain.sh
+      - name: Resolve and fetch verified Ubuntu Base packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .build
+          bash scripts/fetch-ubuntu-base.sh .build/base | tee evidence/base.log
+          base=.build/base/ubuntu-base-26.10-base-amd64.tar.gz
+          bash scripts/plan-ubuntu-desktop.sh "$base" .build/plan | tee evidence/plan.log
+          plan="$PWD/.build/plan"
+          cp .build/base/ferrivex-ubuntu-base.sha256 .build/plan/package-plan.txt evidence/
+          mkdir -- .build/guest-tools
+          (
+            cd .build/guest-tools
+            APT_CONFIG="$plan/apt.conf" apt-get \
+              -o "Dir::State::lists=$plan/lists" -o "Dir::State::status=$plan/status" \
+              -o "Dir::Etc::sourcelist=$plan/sources.list" -o "Dir::Etc::sourceparts=$plan/empty.d" \
+              -o "APT::Sandbox::User=$(id -un)" download fakeroot libfakeroot squashfs-tools
+          )
+          python scripts/prefetch-ubuntu-packages.py "$plan" | tee evidence/prefetch.log
+      - name: Assemble the disposable Ubuntu root filesystem
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/assemble-ubuntu-live-rootfs.sh \
+            .build/base/ubuntu-base-26.10-base-amd64.tar.gz .build/plan .build/guest-tools .build/assembled \
+            2>&1 | tee evidence/assemble.log
+          cp .build/assembled/payload/{kernel-package.txt,initrd-files.txt,SHA256SUMS} evidence/
+      - name: Pack and boot the unsigned development probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          export FERRIVEX_GRUB_EFI_DIR="$FERRIVEX_TOOL_ROOT/usr/lib/grub/x86_64-efi"
+          bash scripts/pack-ubuntu-uefi-probe.sh .build/assembled/payload .build/uefi | tee evidence/media.log
+          cp .build/uefi/el-torito.txt .build/uefi/*.sha256 evidence/
+          python scripts/verify-ubuntu-uefi-boot.py \
+            .build/uefi/FerrivexOS-Ubuntu-26.10-boot-probe-amd64.iso evidence/guest
+      - name: Save only logs, boot evidence and hashes
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ubuntu-base-boot-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
