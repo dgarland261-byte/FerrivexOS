@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <title>Ferrivex OS wallpaper</title>
+  <defs><linearGradient id="a" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#111827"/><stop offset="1" stop-color="#10333c"/></linearGradient></defs>
+  <path fill="url(#a)" d="M0 0h1920v1080H0z"/>
+  <path fill="#55e6cd" d="M836 380h248l-42 48H906v43h110l-44 51h-66v115h-70z"/>
+  <text x="960" y="720" text-anchor="middle" fill="#e3edf8" font-family="sans-serif" font-size="44" letter-spacing="9">FERRIVEX OS</text>
+</svg>

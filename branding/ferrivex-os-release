@@ -1,0 +1,12 @@
+NAME="Ferrivex OS"
+PRETTY_NAME="Ferrivex OS 0.1.0-alpha"
+ID=ferrivex
+ID_LIKE="ubuntu debian"
+VERSION="0.1.0-alpha"
+VERSION_ID="0.1.0"
+VERSION_CODENAME=stonking
+UBUNTU_CODENAME=stonking
+HOME_URL="https://github.com/dgarland261-byte/FerrivexOS"
+SUPPORT_URL="https://github.com/dgarland261-byte/FerrivexOS/issues"
+BUG_REPORT_URL="https://github.com/dgarland261-byte/FerrivexOS/issues"
+LOGO=ferrivex

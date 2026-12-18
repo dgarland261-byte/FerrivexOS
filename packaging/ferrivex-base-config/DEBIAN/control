@@ -1,0 +1,10 @@
+Package: ferrivex-base-config
+Version: 0.1.0~alpha2
+Architecture: all
+Maintainer: Ferrivex OS Project
+Depends: flatpak, systemd-zram-generator
+Section: misc
+Priority: optional
+Description: Ferrivex OS preview branding and swap configuration
+ Includes the About launcher, OS identity, wallpaper and zRAM configuration.
+ Does not add Flatpak remotes, change partitions, or enable background updaters.

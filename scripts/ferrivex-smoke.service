@@ -1,0 +1,18 @@
+[Unit]
+Description=Ferrivex OS live VM smoke check
+ConditionKernelCommandLine=ferrivex.smoke=1
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=nobody
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+StandardOutput=journal+console
+StandardError=journal+console
+ExecStart=/usr/lib/ferrivex/live-smoke.sh
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Set the Ferrivex wallpaper on first sign-in
+Exec=/usr/libexec/ferrivex-wallpaper
+OnlyShowIn=KDE;
+Terminal=false

@@ -1,0 +1,9 @@
+apt
+btrfs-progs
+calamares
+calamares-settings-kubuntu
+linux-image-generic
+mesa-vulkan-drivers
+pipewire
+pipewire-pulse
+plasma-workspace
