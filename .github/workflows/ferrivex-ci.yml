@@ -1,0 +1,118 @@
+name: Ferrivex alpha checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_iso:
+        description: Build and boot the ISO on a Linux cloud runner
+        required: true
+        default: false
+        type: boolean
+      secure_boot:
+        description: Also test Secure Boot using Microsoft-enrolled OVMF
+        required: true
+        default: false
+        type: boolean
+      upload_iso:
+        description: Upload the multi-GB ISO to Actions storage (not a release)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check shell and Python sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            bash -n "$file"
+            shellcheck --external-sources "$file"
+          done < <(git ls-files -z -- 'scripts/*.sh')
+          python3 -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Check source for accidental credential files
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Keep credential contents out of logs. This is a basic preflight, not a full audit.
+          check=0
+          git grep -IlE -e '-----BEGIN (OPENSSH |EC |RSA |PGP |DSA |ENCRYPTED )?PRIVATE KEY( BLOCK)?-----|gh[pousr]_[[:alnum:]]{30,}|github_pat_[[:alnum:]_]{40,}|AKIA[[:alnum:]]{16}' -- . || check=$?
+          if (( check != 1 )); then
+            echo "::error::Credential scan flagged a file or could not run; inspect safely before proceeding."
+            exit 1
+          fi
+
+  build-and-test:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_iso && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ferrivex/phase-1-alpha')
+    needs: static-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    env:
+      ISO_NAME: FerrivexOS-0.1.0-alpha-amd64.iso
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check runner capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -hP "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+          # 4.8 GiB each for source and output plus filesystem/tool/log overhead.
+          # More demanding build modes must enforce their own higher budget.
+          required_kib=$((12 * 1024 * 1024))
+          available_kib=$(df -Pk "$GITHUB_WORKSPACE" | awk 'END { print $4 }')
+          if (( available_kib < required_kib )); then
+            echo "::error::Fewer than 12 GiB available. Use a runner with more scratch space."
+            exit 1
+          fi
+      - name: Prepare cloud tools without sudo
+        run: bash scripts/ci-toolchain.sh
+      - name: Build and check SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-evidence
+          cp "$RUNNER_TEMP/ferrivex-toolchain/package-versions.txt" build-evidence/
+          bash scripts/build-iso.sh 2>&1 | tee build-evidence/build.log
+          (cd dist && sha256sum --check --strict "$ISO_NAME.sha256")
+          python3 scripts/verify-boot-payloads.py .build/kubuntu-26.10-desktop-amd64.iso "dist/$ISO_NAME" | tee build-evidence/preserved-payloads.txt
+      - name: Boot under UEFI and verify live guest checks
+        run: python3 scripts/vm-smoke.py "dist/$ISO_NAME" build-evidence/uefi --menu-index 1 --menu-delay 12
+      - name: Boot under legacy BIOS and verify live guest checks
+        run: python3 scripts/vm-smoke.py "dist/$ISO_NAME" build-evidence/bios --bios --menu-index 1 --menu-delay 12
+      - name: Verify Secure Boot reported by the guest
+        if: inputs.secure_boot
+        run: python3 scripts/vm-smoke.py "dist/$ISO_NAME" build-evidence/secure-boot --secure-boot --menu-index 1 --menu-delay 12
+      - name: Save logs, screenshots and checksum
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ferrivex-build-evidence
+          path: |
+            build-evidence/
+            dist/FerrivexOS-0.1.0-alpha-amd64.iso.sha256
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Save ISO only when requested
+        if: inputs.upload_iso
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ferrivex-alpha-iso
+          path: dist/FerrivexOS-0.1.0-alpha-amd64.iso
+          archive: false
+          if-no-files-found: error
+          retention-days: 3
