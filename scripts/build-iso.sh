@@ -10,6 +10,22 @@ version=0.1.0-alpha
 image=FerrivexOS-$version-amd64.iso
 build=${FERRIVEX_BUILD_DIR:-"$repo/.build"}
 dist=${FERRIVEX_DIST_DIR:-"$repo/dist"}
+identity=${FERRIVEX_IDENTITY_PROFILE:-}
+if [[ -n "$identity" ]]; then
+  identity=$(cd -- "$identity" && pwd)
+  # Require a caller-staged, finite profile. Revalidate its hashes before remastering.
+  [[ -f "$identity/install.sh" && -f "$identity/SHA256SUMS" ]]
+  shopt -s nullglob dotglob
+  entries=("$identity"/*)
+  shopt -u dotglob
+  [[ ${#entries[@]} == 10 ]] || { echo 'Unexpected profile contents.' >&2; exit 1; }
+  for file in "${entries[@]}"; do
+    [[ -f "$file" && ! -L "$file" ]] || exit 1
+    case "${file##*/}" in install.sh|SHA256SUMS|*.deb) ;; *) exit 1 ;; esac
+  done
+  (cd "$identity" && sha256sum --strict -c SHA256SUMS)
+  cmp "$repo/scripts/install-identity-profile.sh" "$identity/install.sh"
+fi
 mkdir -p -- "$build" "$dist"
 build=$(cd -- "$build" && pwd)
 dist=$(cd -- "$dist" && pwd)
@@ -79,9 +95,18 @@ Terminal=false
 DESKTOP
 printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Ferrivex OS</title><h1>Ferrivex OS 0.1.0-alpha</h1><p>Built for performance. Designed for the future.</p><p>Independent Kubuntu 26.10-based live preview.</p>' > "$overlay/usr/share/ferrivex/about.html"
 printf '%s\n' 'Ferrivex OS 0.1.0-alpha' 'Built for performance. Designed for the future.' 'Independent Kubuntu 26.10-based live preview.' > "$work/FERRIVEX.txt"
+if [[ -n "$identity" ]]; then
+  scripts/stage-live-identity.sh "$input" "$overlay" "$work"
+fi
 # Gzip is supported by the upstream kernel. Keep overlay timestamps stable.
 mksquashfs "$overlay" "$work/filesystem.ferrivex.squashfs" -noappend -all-root -no-xattrs -comp gzip -processors 2 -mkfs-time 1792022400 -all-time 1792022400
-python3 scripts/prepare-overlay.py "$work"
+profile_map=()
+if [[ -n "$identity" ]]; then
+  profile_map=(-map "$identity" /FERRIVEX/profile)
+  python3 scripts/prepare-overlay.py "$work" "$identity"
+else
+  python3 scripts/prepare-overlay.py "$work"
+fi
 
 # Preserve the upstream volume ID and creation date used by some GRUB images.
 uuid=$(awk -F ': *' '/Creation Time/ {print $2; exit}' "$work/upstream-layout.txt")
@@ -95,6 +120,7 @@ xorriso -abort_on FAILURE -indev "$input" -outdev "$partial/$image" \
   -map "$work/filesystem.ferrivex.squashfs" /casper/filesystem.ferrivex.squashfs \
   -map "$work/FERRIVEX.txt" /FERRIVEX.txt \
   -map "$work/md5sum.txt" /md5sum.txt \
+  "${profile_map[@]}" \
   -boot_image any replay -commit -end 2>&1 | tee "$work/xorriso.log"
 xorriso -indev "$partial/$image" -report_el_torito plain -report_system_area plain > "$work/output-layout.txt"
 for platform in BIOS UEFI; do

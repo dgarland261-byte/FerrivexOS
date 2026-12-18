@@ -1,0 +1,23 @@
+---
+componentName: ferrivex
+windowExpanding: normal
+strings:
+    productName: "Ferrivex OS"
+    shortProductName: "Ferrivex"
+    version: "0.1.0-alpha"
+    shortVersion: "0.1.0"
+    versionedName: "Ferrivex OS 0.1.0-alpha"
+    shortVersionedName: "Ferrivex 0.1.0-alpha"
+    bootloaderEntryName: "Ferrivex OS"
+    productUrl: "https://github.com/dgarland261-byte/FerrivexOS"
+    supportUrl: "https://github.com/dgarland261-byte/FerrivexOS/issues"
+images:
+    productLogo: "ferrivex.svg"
+    productIcon: "ferrivex.svg"
+    productWelcome: "welcome.svg"
+slideshow: "show.qml"
+slideshowAPI: 1
+style:
+    SidebarBackground: "#111827"
+    SidebarText: "#FFFFFF"
+    SidebarTextCurrent: "#55E6CD"

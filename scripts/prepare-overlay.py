@@ -6,20 +6,28 @@ import sys
 from pathlib import Path
 
 
-def patch_grub(source):
+def patch_grub(source, identity=False):
     pattern = r"(?m)^(\s*linux(?:efi)?\s+/casper/vmlinuz(?:\S*)?)([^\n]*)$"
 
     def add_layer(match):
         args = match[2]
         if "layerfs-path=" in args:
             raise ValueError("Unexpected upstream multi-layer layout; review ISO before building")
-        return match[1] + " layerfs-path=filesystem.ferrivex.squashfs" + args
+        host = " hostname=ferrivex" if identity else ""
+        return match[1] + " layerfs-path=filesystem.ferrivex.squashfs" + host + args
 
     updated, count = re.subn(pattern, add_layer, source)
     if not count:
         raise ValueError("No upstream Casper kernel entries found")
     updated = re.sub(r"(?m)^(\s*menuentry\s+['\"])(Try or Install Kubuntu|Kubuntu)(?=['\"])", r"\1Try or Install Ferrivex OS", updated)
     updated = re.sub(r"(?m)^\s*set timeout=[^\n]*\n", "", updated)
+    if identity:
+        updated = re.sub(r"(?m)^grub_platform[ \t]*\n", "", updated)
+        updated = updated.replace("Kubuntu (safe graphics)", "Ferrivex OS (safe graphics)")
+        updated = re.sub(r'(?ms)^menuentry "OEM install \(for manufacturers\)" \{\n.*?^\}\n', "", updated)
+        # Hide the upstream initramfs splash; it is intentionally not rewritten.
+        updated = re.sub(r"(?m)^(\s*linux(?:efi)?[^\n]*)\bsplash\b", r"\1plymouth.enable=0", updated)
+
     # The upstream first menu remains the default, including its original options.
     first = re.search(r"(?ms)^menuentry\s+[^\n]+\{\s*\n(.*?)^\}", updated)
     if not first or "/casper/vmlinuz" not in first[1] or "/casper/initrd" not in first[1]:
@@ -56,12 +64,16 @@ def main():
     data = Path(sys.argv[1])
     grub = data / "grub.cfg"
     md5s = data / "md5sum.txt"
-    grub.write_text(patch_grub(grub.read_text()))
-    md5s.write_text(update_manifest(md5s.read_text(), {
+    profile = Path(sys.argv[2]) if len(sys.argv) == 3 else None
+    grub.write_text(patch_grub(grub.read_text(), identity=profile is not None))
+    paths = {
         "boot/grub/grub.cfg": grub,
         "casper/filesystem.ferrivex.squashfs": data / "filesystem.ferrivex.squashfs",
         "FERRIVEX.txt": data / "FERRIVEX.txt",
-    }))
+    }
+    if profile is not None:
+        paths.update({f"FERRIVEX/profile/{p.name}": p for p in sorted(profile.iterdir())})
+    md5s.write_text(update_manifest(md5s.read_text(), paths))
 
 
 if __name__ == "__main__":

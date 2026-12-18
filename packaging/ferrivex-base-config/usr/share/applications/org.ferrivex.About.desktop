@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=About Ferrivex OS
+Comment=Built for performance. Designed for the future.
+Exec=xdg-open /usr/share/ferrivex/about.html
+Icon=ferrivex
+Categories=System;
+Terminal=false

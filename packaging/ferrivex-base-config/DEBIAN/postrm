@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    remove|purge|abort-install)
+        if [ "$(dpkg-divert --listpackage /etc/os-release)" = ferrivex-base-config ]; then
+            dpkg-divert --package ferrivex-base-config --remove --rename --divert /etc/os-release.ubuntu /etc/os-release
+        fi
+        ;;
+esac

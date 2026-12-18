@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    install|upgrade)
+        owner=$(dpkg-divert --listpackage /etc/os-release)
+        case "$owner" in
+            ferrivex-base-config) ;;
+            '') dpkg-divert --package ferrivex-base-config --add --rename --divert /etc/os-release.ubuntu /etc/os-release ;;
+            *) echo 'Another package manages the OS identity; refusing to overwrite.' >&2; exit 1 ;;
+        esac
+        ;;
+esac

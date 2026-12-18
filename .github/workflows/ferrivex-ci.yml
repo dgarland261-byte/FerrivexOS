@@ -3,7 +3,7 @@ name: Ferrivex alpha checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, ferrivex/phase-1-alpha]
   workflow_dispatch:
     inputs:
       build_iso:
@@ -56,7 +56,11 @@ jobs:
           fi
 
   build-and-test:
-    if: github.event_name == 'workflow_dispatch' && inputs.build_iso && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ferrivex/phase-1-alpha')
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.build_iso &&
+       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ferrivex/phase-1-alpha')) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/ferrivex/phase-1-alpha' &&
+       github.event.head_commit.message == 'Run the approved Ferrivex desktop check')
     needs: static-checks
     runs-on: ubuntu-24.04
     timeout-minutes: 95
@@ -81,22 +85,30 @@ jobs:
           fi
       - name: Prepare cloud tools without sudo
         run: bash scripts/ci-toolchain.sh
+      - name: Stage the Ferrivex install profile
+        run: bash scripts/fetch-ubuntu-profile.sh "$RUNNER_TEMP/ferrivex-profile-cache" "$RUNNER_TEMP/ferrivex-profile"
       - name: Build and check SHA-256
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build-evidence
           cp "$RUNNER_TEMP/ferrivex-toolchain/package-versions.txt" build-evidence/
-          bash scripts/build-iso.sh 2>&1 | tee build-evidence/build.log
+          FERRIVEX_IDENTITY_PROFILE="$RUNNER_TEMP/ferrivex-profile" bash scripts/build-iso.sh 2>&1 | tee build-evidence/build.log
           (cd dist && sha256sum --check --strict "$ISO_NAME.sha256")
           python3 scripts/verify-boot-payloads.py .build/kubuntu-26.10-desktop-amd64.iso "dist/$ISO_NAME" | tee build-evidence/preserved-payloads.txt
       - name: Boot under UEFI and verify live guest checks
-        run: python3 scripts/vm-smoke.py "dist/$ISO_NAME" build-evidence/uefi --menu-index 1 --menu-delay 12
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 scripts/vm-smoke.py "dist/$ISO_NAME" build-evidence/uefi --menu-index 1 --menu-delay 0 --wait-for-menu-serial
       - name: Boot under legacy BIOS and verify live guest checks
+        if: github.event_name == 'workflow_dispatch'
         run: python3 scripts/vm-smoke.py "dist/$ISO_NAME" build-evidence/bios --bios --menu-index 1 --menu-delay 12
       - name: Verify Secure Boot reported by the guest
         if: inputs.secure_boot
-        run: python3 scripts/vm-smoke.py "dist/$ISO_NAME" build-evidence/secure-boot --secure-boot --menu-index 1 --menu-delay 12
+        run: python3 scripts/vm-smoke.py "dist/$ISO_NAME" build-evidence/secure-boot --secure-boot --menu-index 1 --menu-delay 0 --wait-for-menu-serial
+      - name: Capture default UEFI desktop evidence (visual review required)
+        if: github.event_name == 'push'
+        timeout-minutes: 21
+        run: python3 scripts/desktop-evidence.py "dist/$ISO_NAME" build-evidence/desktop
       - name: Save logs, screenshots and checksum
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -108,7 +120,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Save ISO only when requested
-        if: inputs.upload_iso
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_iso
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ferrivex-alpha-iso

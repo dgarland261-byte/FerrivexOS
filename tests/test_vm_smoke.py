@@ -22,6 +22,14 @@ class SmokeTests(unittest.TestCase):
         self.assertIsNone(VM.SUCCESS.search(b"echo FERRIVEX_SMOKE_OK\n"))
         self.assertIsNone(VM.SUCCESS.search(b"FERRIVEX_SMOKE_OK_NOT_REALLY\n"))
 
+    def test_menu_requires_the_ferrivex_entry_and_an_active_countdown(self):
+        line = b"will be executed automatically in "
+        menu = b"Ferrivex OS (VM smoke test)\x1b[01;03H"
+        self.assertFalse(VM.grub_menu_open(line + b"24s"))
+        self.assertFalse(VM.grub_menu_open(menu))
+        self.assertTrue(VM.grub_menu_open(menu + line + b"24s"))
+        self.assertFalse(VM.grub_menu_open(menu + line + b"24s" + line + b"0s"))
+
     def test_ppm_must_have_a_complete_frame(self):
         with tempfile.TemporaryDirectory() as directory:
             frame = Path(directory) / "frame.ppm"

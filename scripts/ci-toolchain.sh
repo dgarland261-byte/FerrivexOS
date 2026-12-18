@@ -17,7 +17,7 @@ APT::Update::Error-Mode "any";
 Debug::NoLocking "true";
 CONF
 apt_opts=(-c "$root/apt.conf" -o "Dir::State::lists=$root/apt-lists" -o "APT::Sandbox::User=$(id -un)")
-packages=(xorriso squashfs-tools ubuntu-keyring qemu-system-x86 qemu-system-data ovmf seabios gpgv)
+packages=(xorriso squashfs-tools ubuntu-keyring qemu-system-x86 qemu-system-gui qemu-system-data ovmf seabios gpgv)
 # Sources and trust data are those of the official GitHub-hosted runner.
 # Writable lists live in RUNNER_TEMP; normal trust verification stays enabled.
 apt-get "${apt_opts[@]}" update
@@ -43,5 +43,6 @@ printf '%s\n' "$root/root/usr/bin" >> "$GITHUB_PATH"
 {
   printf 'FERRIVEX_TOOL_ROOT=%s\n' "$root/root"
   printf 'LD_LIBRARY_PATH=%s\n' "$root/root/usr/lib/x86_64-linux-gnu:$root/root/lib/x86_64-linux-gnu"
+  printf 'QEMU_MODULE_DIR=%s\n' "$root/root/usr/lib/x86_64-linux-gnu/qemu"
   printf 'UBUNTU_KEYRING=%s\n' "$root/root/usr/share/keyrings/ubuntu-archive-keyring.gpg"
 } >> "$GITHUB_ENV"

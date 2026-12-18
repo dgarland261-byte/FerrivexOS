@@ -10,7 +10,9 @@ done < /usr/share/ferrivex/base-packages.txt
 apt-get --simulate check
 for variable in /sys/firmware/efi/efivars/SecureBoot-*; do
     if [ -r "$variable" ]; then
-        state=$(od -An -j 4 -N 1 -tu1 "$variable" | tr -d ' ')
+        # EFI variables have four attribute bytes and then the value. Read
+        # sequentially: efivarfs files need not support seeking.
+        state=$(od -An -N 5 -tu1 < "$variable" | awk 'NF >= 5 { print $5; exit }')
         case "$state" in
             0|1) printf 'FERRIVEX_SECURE_BOOT=%s\n' "$state" ;;
         esac

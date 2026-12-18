@@ -20,6 +20,14 @@ PREFIX = rb"(?m)^(?:\[[ \t]*[0-9.]+\][ \t]+live-smoke\.sh\[[0-9]+\]:[ \t]+)?"
 SUCCESS = re.compile(PREFIX + rb"FERRIVEX_SMOKE_OK[ \t]*\r*$")
 SECURE = re.compile(PREFIX + rb"FERRIVEX_SECURE_BOOT=1[ \t]*\r*$")
 
+COUNTDOWN = re.compile(rb"will be executed automatically in ([0-9]+)s")
+
+
+def grub_menu_open(log):
+    if b"Ferrivex OS (VM smoke test)" not in log:
+        return False
+    countdown = COUNTDOWN.findall(log)
+    return bool(countdown and int(countdown[-1]) >= 3)
 
 
 class Qmp:
@@ -190,7 +198,13 @@ def verify(qmp, proc, serial, output, args, result):
                 shutil.copyfile(screenshot, output / "first-visible.ppm")
             frames.add(digest)
         elapsed = time.monotonic() - start
-        if args.menu_index is not None and not selected and elapsed >= args.menu_delay:
+        log = b""
+        if args.menu_index is not None and serial.is_file():
+            with serial.open("rb") as stream:
+                stream.seek(max(0, serial.stat().st_size - 2 * 1024 * 1024))
+                log = stream.read()
+        if (args.menu_index is not None and not selected and elapsed >= args.menu_delay
+                and (not args.wait_for_menu_serial or grub_menu_open(log))):
             shutil.copyfile(screenshot, output / "before-select.ppm")
             for _ in range(args.menu_index):
                 qmp.key("down")
@@ -201,14 +215,12 @@ def verify(qmp, proc, serial, output, args, result):
         if args.menu_index is None and elapsed >= args.display_seconds and len(frames) >= 2:
             result.update({"pass": True, "verified": "VM reached changing non-blank display; guest readiness not asserted"})
             return
-        if selected and serial.is_file():
-            with serial.open("rb") as stream:
-                stream.seek(max(0, serial.stat().st_size - 2 * 1024 * 1024))
-                log = stream.read()
-            if SUCCESS.search(log) and (not args.secure_boot or SECURE.search(log)):
-                result.update({"pass": True, "verified": "Guest reported successful live smoke checks"})
-                return
+        if selected and SUCCESS.search(log) and (not args.secure_boot or SECURE.search(log)):
+            result.update({"pass": True, "verified": "Guest reported successful live smoke checks"})
+            return
         time.sleep(2)
+    if args.wait_for_menu_serial and not selected:
+        raise RuntimeError("Did not detect the Ferrivex GRUB menu during its countdown")
     raise RuntimeError("Timed out waiting for live guest marker" if args.menu_index is not None
                        else "No changing non-blank display observed")
 
@@ -221,6 +233,8 @@ def main():
     parser.add_argument("--display-seconds", type=int, default=65)
     parser.add_argument("--menu-index", type=int, help="zero-based GRUB index for explicit live smoke entry")
     parser.add_argument("--menu-delay", type=float, default=12)
+    parser.add_argument("--wait-for-menu-serial", action="store_true",
+                        help="wait for Ferrivex GRUB serial countdown before sending keys")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--secure-boot", action="store_true")
     mode.add_argument("--bios", action="store_true")
@@ -229,6 +243,8 @@ def main():
         args.menu_index is not None and args.menu_index < 0
     ):
         parser.error("durations and menu index must not be negative; timeout must be positive")
+    if args.wait_for_menu_serial and args.menu_index is None:
+        parser.error("--wait-for-menu-serial requires --menu-index")
     if args.secure_boot and args.menu_index is None:
         parser.error("Secure Boot requires strict guest verification with --menu-index")
     if args.menu_index is None and args.display_seconds >= args.timeout:
