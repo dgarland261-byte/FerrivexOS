@@ -15,7 +15,14 @@ install -Dm0755 /mnt/fx/live-smoke.sh /usr/lib/ferrivex/live-smoke.sh
 install -Dm0644 /mnt/fx/ferrivex-smoke.service /usr/lib/systemd/system/ferrivex-smoke.service
 install -d /usr/lib/systemd/system/multi-user.target.wants /usr/share/ferrivex
 ln -s ../ferrivex-smoke.service /usr/lib/systemd/system/multi-user.target.wants/ferrivex-smoke.service
-install -m0644 --remove-destination /mnt/fx/ferrivex-os-release /etc/os-release
+# Replace Ubuntu's /etc/os-release symlink without writing through it.
+(
+  os_release_tmp=$(mktemp /etc/.ferrivex-os-release.XXXXXX)
+  trap 'rm -f -- "$os_release_tmp"' EXIT
+  install -m0644 -- /mnt/fx/ferrivex-os-release "$os_release_tmp"
+  mv -fT -- "$os_release_tmp" /etc/os-release
+  trap - EXIT
+)
 printf '%s\n' 0.1.0-alpha >/usr/share/ferrivex/version
 printf '%s\n' "${packages[@]}" >/usr/share/ferrivex/base-packages.txt
 # Session name must match the installed Plasma Wayland desktop file.
